@@ -162,6 +162,24 @@ describe('LexiconParser rejects bad data', () => {
   it('rejects a parent that does not exist', () => {
     expect(() => parser.parseRoot(withWord({ parent: 'nothing' }), affixes)).toThrow(/parent "nothing"/);
   });
+  it('rejects a word that names itself as its parent', () => {
+    expect(() => parser.parseRoot(withWord({ parent: 'inspect' }), affixes))
+      .toThrow(/parent cycle: inspect -> inspect/);
+  });
+  const inspection = {
+    ...base.words[0], id: 'inspection', pos: 'noun', parent: 'inspect',
+    parts: ['in-', 'spect', '-ion'], sentences: [{ en: 'The [inspection] is done.' }],
+  };
+  it('rejects a cycle between two words even if both parent ids exist', () => {
+    const words = [{ ...base.words[0], parent: 'inspection' }, inspection];
+    expect(() => parser.parseRoot({ ...base, words }, affixes))
+      .toThrow(/parent cycle: inspect -> inspection -> inspect/);
+  });
+  it('allows a child to precede its parent in the source file', () => {
+    const root = parser.parseRoot({ ...base, words: [inspection, base.words[0]] }, affixes);
+    expect(root.baseWords.map((word) => word.id)).toEqual(['inspect']);
+    expect(root.childrenOf(root.baseWords[0]!).map((word) => word.id)).toEqual(['inspection']);
+  });
   it('rejects a sentence without a marked word', () => {
     expect(() => parser.parseRoot(withWord({ sentences: [{ en: 'No mark here.' }] }), affixes)).toThrow(/exactly one \[word\]/);
   });
