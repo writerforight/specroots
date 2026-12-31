@@ -66,6 +66,25 @@ export class LexiconParser {
       }
     }
 
+    // A word with a parent cycle is unreachable from baseWords, so it silently
+    // disappears from the tree. Each parent chain must end at a base word.
+    const parents = new Map(words.map((word) => [word.id, word.parentId]));
+    const checked = new Set<string>();
+    for (const word of words) {
+      const path = new Map<string, number>();
+      let current: string | null = word.id;
+      while (current !== null && !checked.has(current)) {
+        const firstVisit = path.get(current);
+        if (firstVisit !== undefined) {
+          const cycle = [...path.keys()].slice(firstVisit).concat(current);
+          throw new LexiconError(`${where} › ${current}`, `parent cycle: ${cycle.join(' -> ')}`);
+        }
+        path.set(current, path.size);
+        current = parents.get(current) ?? null;
+      }
+      for (const id of path.keys()) checked.add(id);
+    }
+
     return new Root(
       id,
       forms,
